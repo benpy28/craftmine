@@ -14,6 +14,12 @@ const SETTINGS_KEY = 'craftmine.settings.v1';
 const DAY = 24000;
 const $ = (id) => document.getElementById(id);
 
+// localStorage may be missing or throw inside sandboxed frames
+const store = {
+  get(k) { try { return window.localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { window.localStorage.setItem(k, v); return true; } catch { return false; } },
+};
+
 const DEFAULT_SETTINGS = { renderDist: 6, fov: 70, sens: 1, volume: 0.5, brightness: 0.15 };
 
 export class Game {
@@ -26,7 +32,7 @@ export class Game {
     this.ui = new UI(this);
     this.ui.setIcons(this.icons);
     this.sound = new Sound();
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'));
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, safeParse(store.get(SETTINGS_KEY)) || {});
     this.sound.volume = this.settings.volume;
     this.state = 'title';
     this.keys = new Set();
@@ -46,18 +52,19 @@ export class Game {
   showTitle() {
     this.state = 'title';
     this.ui.showScreen('screen-title');
-    $('btn-continue').style.display = localStorage.getItem(SAVE_KEY) ? 'block' : 'none';
+    $('btn-continue').style.display = safeParse(store.get(SAVE_KEY)) ? 'block' : 'none';
     $('hud').style.display = 'none';
   }
 
   bindMenus() {
-    $('btn-continue').onclick = () => { this.sound.ensure(); this.startGame(JSON.parse(localStorage.getItem(SAVE_KEY))); };
+    $('btn-continue').onclick = () => { this.sound.ensure(); const sv = safeParse(store.get(SAVE_KEY)); if (sv) this.startGame(sv); };
     $('btn-new').onclick = () => { this.ui.showScreen('screen-new'); $('seed').value = ''; };
     $('btn-help').onclick = () => this.ui.showScreen('screen-help');
     $('btn-help-back').onclick = () => this.state === 'title' ? this.showTitle() : this.ui.showScreen('screen-pause');
     $('btn-new-back').onclick = () => this.showTitle();
     $('btn-create').onclick = () => {
-      if (localStorage.getItem(SAVE_KEY) && !confirm('This replaces your existing world. Continue?')) return;
+      if (store.get(SAVE_KEY) && !this.confirmedReplace) { this.ui.showScreen('screen-confirm'); return; }
+      this.confirmedReplace = false;
       this.sound.ensure();
       const txt = $('seed').value.trim();
       let seed;
@@ -66,6 +73,8 @@ export class Game {
       else { seed = 0; for (const ch of txt) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) | 0; }
       this.startGame({ seed, mode: $('mode').value, fresh: true });
     };
+    $('btn-confirm-yes').onclick = () => { this.confirmedReplace = true; this.ui.showScreen('screen-new'); $('btn-create').click(); };
+    $('btn-confirm-no').onclick = () => this.ui.showScreen('screen-new');
     $('btn-resume').onclick = () => this.resume();
     $('btn-mode').onclick = () => { this.toggleMode(); };
     $('btn-settings-help').onclick = () => this.ui.showScreen('screen-help');
@@ -79,7 +88,7 @@ export class Game {
         this.settings[key] = parseFloat(el.value);
         lab.textContent = fmt(this.settings[key]);
         if (apply) apply();
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
+        store.set(SETTINGS_KEY, JSON.stringify(this.settings));
       };
     };
     bindRange('set-rd', 'renderDist', v => v + ' chunks', () => this.offsets = null);
@@ -165,12 +174,22 @@ export class Game {
     this.lockPointer();
   }
 
-  lockPointer() {
+  lockPointer(fromClick = false) {
+    if (this.noLock) return;
+    const fail = () => {
+      // only fall back if mouse capture has never worked (e.g. a sandboxed frame)
+      if (fromClick && !this.lockedOnce && !this.noLock) {
+        this.noLock = true;
+        this.ui.message('Mouse capture is blocked here: move the mouse or use the arrow keys to look', 7);
+      }
+    };
     try {
       const r = this.canvas.requestPointerLock();
-      if (r && r.catch) r.catch(() => {});
-    } catch { /* ignore */ }
+      if (r && r.catch) r.catch(fail);
+    } catch { fail(); }
   }
+
+  looking() { return this.noLock || document.pointerLockElement === this.canvas; }
 
   toggleMode() {
     const p = this.player;
@@ -194,21 +213,31 @@ export class Game {
       world: this.world.serialize(),
       containers: [...this.containers],
     };
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); }
-    catch (e) { this.ui.message('Could not save: storage is full'); }
+    if (!store.set(SAVE_KEY, JSON.stringify(data)) && !this.saveWarned) {
+      this.saveWarned = true;
+      this.ui.message('Saving is not available here, so this world will not be kept', 5);
+    }
   }
 
   // ---------------- Input ----------------
   bindInput() {
     const c = this.canvas;
     c.addEventListener('click', () => {
-      if (this.state === 'playing' && document.pointerLockElement !== c) this.lockPointer();
+      this.sound.ensure();
+      if (this.state === 'playing' && document.pointerLockElement !== c) this.lockPointer(true);
+    });
+    document.addEventListener('pointerlockerror', () => {
+      if (!this.lockedOnce && this.state === 'playing' && !this.noLock) {
+        this.noLock = true;
+        this.ui.message('Mouse capture is blocked here: move the mouse or use the arrow keys to look', 7);
+      }
     });
     document.addEventListener('pointerlockchange', () => {
+      if (document.pointerLockElement === c) this.lockedOnce = true;
       if (document.pointerLockElement !== c && this.state === 'playing' && !this.ui.open) this.pause();
     });
     document.addEventListener('mousemove', (e) => {
-      if (this.state !== 'playing' || document.pointerLockElement !== c) return;
+      if (this.state !== 'playing' || !this.looking()) return;
       const s = 0.0022 * this.settings.sens;
       const p = this.player;
       p.yaw -= e.movementX * s;
@@ -216,7 +245,7 @@ export class Game {
       p.pitch = Math.max(-Math.PI / 2 + 0.001, Math.min(Math.PI / 2 - 0.001, p.pitch));
     });
     c.addEventListener('mousedown', (e) => {
-      if (this.state !== 'playing' || document.pointerLockElement !== c) return;
+      if (this.state !== 'playing' || !this.looking()) return;
       this.sound.ensure();
       if (e.button === 0) { this.mouse.left = true; this.attackOrStartMine(); }
       else if (e.button === 2) { this.mouse.right = true; this.player.placeCooldown = 0; this.useItem(); }
@@ -240,8 +269,10 @@ export class Game {
         if (k === 'KeyE' || k === 'Escape') { e.preventDefault(); this.closeInventory(); }
         return;
       }
+      if (k === 'Escape' && this.state === 'paused') { this.resume(); return; }
       if (this.state !== 'playing') return;
-      if (['Space', 'F3', 'F1', 'Tab', 'ControlLeft'].includes(k)) e.preventDefault();
+      if (k === 'Escape' && document.pointerLockElement !== this.canvas) { this.pause(); return; }
+      if (['Space', 'F3', 'F1', 'Tab', 'ControlLeft', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
       if (e.repeat && !['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(k)) { this.keys.add(k); return; }
       const now = performance.now();
       const p = this.player;
@@ -669,6 +700,12 @@ export class Game {
     p.invuln = Math.max(0, (p.invuln || 0) - dt);
     p.placeCooldown = Math.max(0, p.placeCooldown - dt);
     p.sneak = k.has('ShiftLeft') || k.has('ShiftRight');
+    // arrow keys look around (fallback when the mouse can't be captured)
+    const turn = 2.4 * dt * this.settings.sens;
+    if (k.has('ArrowLeft')) p.yaw += turn;
+    if (k.has('ArrowRight')) p.yaw -= turn;
+    if (k.has('ArrowUp')) p.pitch = Math.min(Math.PI / 2 - 0.001, p.pitch + turn);
+    if (k.has('ArrowDown')) p.pitch = Math.max(-Math.PI / 2 + 0.001, p.pitch - turn);
     const fwd = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0);
     const str = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
     if (k.has('ControlLeft') && fwd > 0) p.sprint = true;
@@ -1045,6 +1082,11 @@ export class Game {
     // underwater overlay
     $('water-overlay').style.opacity = this.world.getBlock(Math.floor(ex), Math.floor(ey), Math.floor(ez)) === B.WATER ? 1 : 0;
   }
+}
+
+function safeParse(t) {
+  if (!t) return null;
+  try { return JSON.parse(t); } catch { return null; }
 }
 
 function rayAABB(ox, oy, oz, dx, dy, dz, x0, y0, z0, x1, y1, z1) {
