@@ -83,3 +83,38 @@ input[type=range] { width: 100%; }
 .slot.trash { background: rgba(170,60,60,.55); }
 .inv .slot { background: #8b8b8b; }
 #fatal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: #200; color: #fcc; font-size: 20px; padding: 40px; text-align: center; z-index: 1000; }
+
+.left-bars { display: flex; flex-direction: column; gap: 2px; }
+.pip.arm.full { background: #c9d0d8; box-shadow: inset 0 3px 0 #fff; }
+.pip.arm.half { background: linear-gradient(90deg, #c9d0d8 50%, rgba(30,30,30,.7) 50%); }
+.pip.arm.empty { opacity: .35; }
+.pip.hp.regen.full { background: #ff5b8c; }
+#xpbar { position: relative; height: 7px; margin: 0 4px 3px; background: rgba(0,0,0,.6); border: 1px solid #000; }
+#xpfill { height: 100%; width: 0; background: linear-gradient(#b6ff5a, #5fc21c); }
+#xplevel { position: absolute; left: 50%; top: -15px; transform: translateX(-50%); color: #8cff3a; font-weight: bold; font-size: 15px; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
+#chat-log { position: absolute; left: 8px; bottom: 140px; width: 46%; max-height: 40%; overflow: hidden; font-size: 14px; display: flex; flex-direction: column; gap: 1px; }
+#chat-log > div { background: rgba(0,0,0,.45); padding: 2px 6px; text-shadow: 1px 1px #000; transition: opacity .5s; }
+#chat-log.open { overflow-y: auto; pointer-events: auto; }
+#chat-input { position: fixed; left: 8px; bottom: 112px; width: 46%; display: none; z-index: 20; background: rgba(0,0,0,.6); color: #fff; border: 1px solid #888; font: 15px Consolas, monospace; padding: 5px 7px; }
+#hand { position: fixed; right: 9%; bottom: -10px; width: 260px; height: 260px; pointer-events: none; display: none; transition: transform .04s; }
+#hand .icon { position: absolute; left: 0; top: 0; width: 32px; height: 32px; transform: scale(7.5); transform-origin: 0 0; image-rendering: pixelated; filter: drop-shadow(1px 1px 0 rgba(0,0,0,.35)); }
+#hand.block .icon { transform: scale(6.2) translate(4px, 6px); }
+#hand.empty::after { content: ""; position: absolute; right: 30px; bottom: 0; width: 90px; height: 170px; background: #c99a74; border: 4px solid #a57552; transform: rotate(-18deg); border-radius: 6px; }
+#hand.ench .icon, .slot.ench .icon { animation: glint 2.2s linear infinite; }
+@keyframes glint { 0%,100% { filter: drop-shadow(0 0 2px #c58bff) brightness(1.1); } 50% { filter: drop-shadow(0 0 6px #e0b0ff) brightness(1.45) hue-rotate(20deg); } }
+.enchname { color: #8fe9ff; }
+.ench-line { color: #b8b8ff !important; }
+#lava-overlay { position: fixed; inset: 0; background: rgba(230,80,10,.85); pointer-events: none; opacity: 0; }
+#fire-overlay { position: fixed; left: 0; right: 0; bottom: 0; height: 35%; background: linear-gradient(to top, rgba(255,120,0,.55), rgba(255,200,0,0)); pointer-events: none; opacity: 0; transition: opacity .2s; }
+#portal-overlay { position: fixed; inset: 0; background: radial-gradient(ellipse at center, rgba(150,60,255,.25), rgba(90,0,180,.85)); pointer-events: none; opacity: 0; }
+#sleep-fade { position: fixed; inset: 0; background: #000; pointer-events: none; opacity: 0; transition: opacity 1s; z-index: 5; }
+.armor-col { margin-right: 4px; }
+.armor-slot:empty::before, .armor-slot .icon[style*="none"] + .count:empty::before { content: ""; }
+.armor-slot { background-color: #7d7d7d !important; }
+.armor-slot.a0::after, .armor-slot.a1::after, .armor-slot.a2::after, .armor-slot.a3::after { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: rgba(60,60,60,.7); pointer-events: none; }
+.player-stats { font-size: 13px; color: #404040; display: flex; flex-direction: column; gap: 4px; margin-right: 12px; min-width: 70px; }
+.ench-offers { display: flex; flex-direction: column; gap: 4px; width: 260px; }
+.ench-btn { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 6px 8px; background: linear-gradient(#a08a6a, #7a664a); color: #f0e6c8; }
+.ench-btn:disabled { background: #6a6258; color: #9a9080; cursor: default; }
+.ench-btn .cost { color: #8cff3a; font-weight: bold; text-shadow: 1px 1px #000; }
+.ench-btn .rune { font-style: italic; }

@@ -47,6 +47,24 @@ export class Sound {
       case 'click': this.tone(900, 700, 0.04, 0.12, 'square'); break;
       case 'groan': this.tone(110, 70, 0.6, 0.12, 'sawtooth'); break;
       case 'grunt': this.tone(180, 120, 0.2, 0.12, 'triangle'); break;
+      case 'baa': this.tone(420, 380, 0.35, 0.08, 'sawtooth'); break;
+      case 'cluck': this.tone(900, 600, 0.08, 0.1, 'square'); break;
+      case 'rattle': this.noise(0.15, 2500, 3, 0.4); break;
+      case 'hiss': this.noise(1.2, 3000, 0.5, 0.35, 'highpass'); break;
+      case 'explode': this.noise(1.1, 140, 0.4, 1.4, 'lowpass'); this.tone(90, 30, 0.8, 0.4, 'sawtooth'); break;
+      case 'fizz': this.noise(0.4, 4000, 1, 0.3, 'highpass'); break;
+      case 'door': this.noise(0.12, 300, 1.5, 0.7); break;
+      case 'shear': this.noise(0.1, 3500, 2, 0.4); break;
+      case 'xp': this.tone(1300 + Math.random() * 600, 1800, 0.08, 0.08, 'sine'); break;
+      case 'levelup': this.tone(500, 1000, 0.5, 0.18, 'triangle'); break;
+      case 'enchant': this.tone(700, 1400, 0.6, 0.12, 'sine'); this.tone(1050, 2100, 0.6, 0.08, 'sine'); break;
+      case 'bow': this.noise(0.15, 800, 1, 0.5); break;
+      case 'thunk': this.noise(0.08, 300, 2, 0.5); break;
+      case 'ignite': this.noise(0.25, 2000, 0.8, 0.4); break;
+      case 'fireball': this.noise(0.5, 400, 0.6, 0.6, 'lowpass'); break;
+      case 'thunder': this.noise(2.5, 80, 0.3, 1.2, 'lowpass'); break;
+      case 'portal': this.tone(120, 360, 1.5, 0.08, 'sine'); break;
+      case 'burp': this.tone(160, 90, 0.2, 0.2, 'sawtooth'); break;
     }
   }
 }
